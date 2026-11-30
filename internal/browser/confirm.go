@@ -1,6 +1,7 @@
 package browser
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -176,7 +177,7 @@ func (h *ConfirmationHandler) ClickConfirmationLink(confirmURL string, validateD
 		}
 		if !valid {
 			result.ErrorMessage = fmt.Sprintf("domain %s is not a known broker domain", domain)
-			return result, fmt.Errorf(result.ErrorMessage)
+			return result, errors.New(result.ErrorMessage)
 		}
 	}
 

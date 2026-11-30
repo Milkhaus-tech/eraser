@@ -12,7 +12,8 @@ import (
 
 // FormFiller handles form field detection and auto-filling
 type FormFiller struct {
-	profile *config.Profile
+	profile    *config.Profile
+	listingURL string
 }
 
 // FillResult contains the outcome of form filling
@@ -60,6 +61,21 @@ func (f *FormFiller) Fill(ctx context.Context) *FillResult {
 // getFieldMappings returns mappings for all profile fields
 func (f *FormFiller) getFieldMappings() []FieldMapping {
 	return []FieldMapping{
+		{
+			// The link to the person's profile page, which people-search removal forms ask for.
+			FieldType:    "listingURL",
+			ProfileValue: f.listingURL,
+			Selectors: []string{
+				"input[type='url']",
+				"input[name*='url' i]",
+				"input[id*='url' i]",
+				"input[name*='link' i]",
+				"input[placeholder*='url' i]",
+				"input[placeholder*='link' i]",
+				"input[placeholder*='http' i]",
+			},
+			Patterns: []string{"url", "link", "profile", "listing"},
+		},
 		{
 			FieldType:    "email",
 			ProfileValue: f.profile.Email,

@@ -1,0 +1,27 @@
+# ~/.eraser/config.yaml on the homelab machine. chmod 600. Fill in the blanks; nothing in
+# this file leaves the machine except what `eraser people-search plan` lists.
+profile:
+  first_name: ""
+  last_name: ""
+  email: ""            # where removal confirmations and the report go
+  city: ""             # current city
+  state: ""            # two letters, e.g. OR
+  # address, phone and date_of_birth are not needed for people-search and are best left out.
+
+email:                 # the report is sent through this account
+  provider: smtp
+  from: ""
+  smtp: { host: smtp.gmail.com, port: 465, username: "", password: "", use_tls: true }
+
+inbox:                 # to read confirmation mail from people-search sites
+  enabled: true
+  provider: gmail
+  email: ""
+  password: ""         # a Gmail app password
+  folder: INBOX
+
+people_search:
+  enabled: false       # set to true once you have read `eraser people-search plan`
+  locations:           # every "City, ST" you have lived in during the last few years
+    - "City, ST"
+  submit: false        # let Eraser press send on forms with no CAPTCHA

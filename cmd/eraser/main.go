@@ -16,7 +16,6 @@ import (
 	"github.com/eraser-privacy/eraser/internal/broker"
 	"github.com/eraser-privacy/eraser/internal/browser"
 	"github.com/eraser-privacy/eraser/internal/config"
-	"github.com/eraser-privacy/eraser/internal/digest"
 	"github.com/eraser-privacy/eraser/internal/email"
 	"github.com/eraser-privacy/eraser/internal/history"
 	"github.com/eraser-privacy/eraser/internal/inbox"
@@ -77,6 +76,9 @@ send via Gmail SMTP.`,
 	rootCmd.AddCommand(confirmCmd())
 	rootCmd.AddCommand(digestCmd())
 	rootCmd.AddCommand(cleanupBouncesCmd())
+	rootCmd.AddCommand(peopleSearchCmd())
+	rootCmd.AddCommand(resolveCmd())
+	rootCmd.AddCommand(bouncesCmd())
 
 	if err := rootCmd.Execute(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -305,7 +307,31 @@ func runSend() error {
 	skipCount := 0
 	attempted := 0
 
+	// People-search sites ignore emailed requests; the people-search step handles them.
+	// Leaving them out also stops sending them the profile for nothing.
+	registry, regErr := loadPeopleSearchRegistry()
+	if regErr != nil {
+		fmt.Printf("⚠️  People-search list not loaded (%v); emailing every broker as before.\n", regErr)
+	}
+	// Addresses that bounced are dead: skipping them keeps a bounce from counting as sent.
+	bounced, err := store.BouncedAddresses()
+	if err != nil {
+		return fmt.Errorf("could not read bounced addresses: %w", err)
+	}
+	handledElsewhere, bouncedSkips := 0, 0
+
 	for i, b := range brokers {
+		if registry != nil {
+			if _, handled := registry.HandlesBroker(b); handled {
+				handledElsewhere++
+				continue
+			}
+		}
+		if bounced[strings.ToLower(b.Email)] {
+			bouncedSkips++
+			continue
+		}
+
 		if cfg.Options.MaxPerRun >= 0 && attempted >= cfg.Options.MaxPerRun {
 			fmt.Printf("\n🛑 Reached max_per_run (%d); %d broker(s) deferred to the next run.\n",
 				cfg.Options.MaxPerRun, len(brokers)-i)
@@ -325,7 +351,8 @@ func runSend() error {
 		fmt.Printf("[%d/%d] %s (%s)\n", i+1, len(brokers), b.Name, b.Email)
 
 		// Render email
-		emailMsg, err := tmplEngine.Render(cfg.Options.Template, cfg.Profile, b)
+		emailMsg, err := tmplEngine.Render(cfg.Options.Template,
+			template.Minimize(cfg.Profile, b, cfg.Options.ShareFullProfile), b)
 		if err != nil {
 			fmt.Printf("  ❌ Failed to render template: %v\n", err)
 			failCount++
@@ -385,6 +412,10 @@ func runSend() error {
 		fmt.Printf("📊 Dry run complete: %d would be emailed, %d skipped (cooldown)\n", successCount, skipCount)
 	} else {
 		fmt.Printf("📊 Complete: %d sent, %d failed, %d skipped (cooldown)\n", successCount, failCount, skipCount)
+	}
+	if handledElsewhere > 0 || bouncedSkips > 0 {
+		fmt.Printf("   Not emailed: %d people-search sites (handled by the people-search step), %d bounced addresses\n",
+			handledElsewhere, bouncedSkips)
 	}
 
 	return nil
@@ -628,6 +659,7 @@ Requires inbox configuration in config.yaml with IMAP settings.`,
 	cmd.Flags().IntVar(&days, "days", 7, "Number of days to look back for emails")
 	cmd.Flags().BoolVar(&once, "once", false, "Check inbox once and exit (don't watch for new emails)")
 	cmd.Flags().BoolVar(&watch, "watch", false, "Continuously watch for new emails")
+	cmd.Flags().BoolVar(&peopleSearchOnly, "people-search-only", false, "Only look at mail from people-search sites (for the homelab run)")
 
 	return cmd
 }
@@ -671,7 +703,7 @@ func runMonitor(days int, once bool, watch bool) error {
 	}
 
 	// Load brokers for domain matching
-	brokerDB, err := broker.LoadFromFile(resolveBrokerPath())
+	brokerDB, err := brokersForMonitor()
 	if err != nil {
 		return fmt.Errorf("failed to load brokers: %w", err)
 	}
@@ -711,6 +743,12 @@ func runMonitor(days int, once bool, watch bool) error {
 	emails, err := monitor.FetchBrokerEmails(ctx, days)
 	if err != nil {
 		return fmt.Errorf("failed to fetch emails: %w", err)
+	}
+
+	// Bounces land in the inbox, not the broker folder; record them so dead addresses stop
+	// counting as sent. Best effort: a failure here must not stop the reply handling.
+	if err := recordBounces(cfg, days); err != nil {
+		fmt.Printf("⚠️  Bounce check skipped: %v\n", err)
 	}
 
 	if len(emails) == 0 {
@@ -1025,7 +1063,7 @@ func runFill(brokerID, formURL string, headless, autoSubmit bool, screenshotDir 
 	if err != nil {
 		return fmt.Errorf("failed to load config: %w", err)
 	}
-	brokerDB, err := broker.LoadFromFile(resolveBrokerPath())
+	brokerDB, err := loadBrokersForReplies()
 	if err != nil {
 		return fmt.Errorf("failed to load brokers: %w", err)
 	}
@@ -1172,7 +1210,7 @@ func runFill(brokerID, formURL string, headless, autoSubmit bool, screenshotDir 
 			return checkErr == nil && ok
 		})
 		if err != nil {
-			fmt.Printf("       ❌ Form attempt failed\n")
+			fmt.Printf("       ❌ Form attempt failed (%s)\n", errorKind(err))
 			if os.Getenv("CI") == "" {
 				fmt.Printf("       Error: %v\n", err)
 			}
@@ -1317,7 +1355,7 @@ Safety features:
 
 func runConfirm(confirmURL, brokerID string, pending, validateDomain, dryRun bool) error {
 	// Load brokers for domain validation
-	brokerDB, err := broker.LoadFromFile(resolveBrokerPath())
+	brokerDB, err := loadBrokersForReplies()
 	if err != nil {
 		return fmt.Errorf("failed to load brokers: %w", err)
 	}
@@ -1452,7 +1490,7 @@ func runConfirm(confirmURL, brokerID string, pending, validateDomain, dryRun boo
 		// Click the confirmation link
 		result, err := handler.ClickConfirmationLink(link.URL, validateDomain)
 		if err != nil {
-			fmt.Printf("       ❌ Confirmation failed\n")
+			fmt.Printf("       ❌ Confirmation failed (%s)\n", errorKind(err))
 			if os.Getenv("CI") == "" {
 				fmt.Printf("       Error: %v\n", err)
 			}
@@ -1533,88 +1571,6 @@ func digestCmd() *cobra.Command {
 	}
 	cmd.Flags().BoolVar(&preview, "dry-run", false, "Print only the number of items")
 	return cmd
-}
-
-func runDigest(preview bool) error {
-	cfg, err := config.Load(resolveConfigPath())
-	if err != nil {
-		return fmt.Errorf("failed to load config: %w", err)
-	}
-	store, err := history.NewStore(history.DefaultDBPath())
-	if err != nil {
-		return fmt.Errorf("failed to initialize history: %w", err)
-	}
-	defer store.Close()
-
-	var items []digest.Item
-	seen := make(map[string]bool)
-	add := func(name, kind, rawURL string) bool {
-		key := name + "\x00" + kind + "\x00" + rawURL
-		if rawURL == "" || seen[key] {
-			return rawURL != ""
-		}
-		seen[key] = true
-		items = append(items, digest.Item{BrokerName: name, Kind: kind, URL: rawURL})
-		return true
-	}
-	tasks, err := store.GetPendingTasks("", "pending")
-	if err != nil {
-		return fmt.Errorf("failed to get pending tasks: %w", err)
-	}
-	for _, task := range tasks {
-		add(task.BrokerName, "manual step", task.FormURL)
-	}
-	failed, err := store.GetFailedActionResponses(1000)
-	if err != nil {
-		return fmt.Errorf("failed to get failed actions: %w", err)
-	}
-	var reportedResponseIDs []int64
-	for _, response := range failed {
-		kindSuffix := "failed"
-		if response.ActionStatus == "skipped" {
-			kindSuffix = "not on a known broker domain — check manually"
-		}
-		if response.ResponseType == "confirmation_required" {
-			if add(response.BrokerName, "link "+kindSuffix, response.ConfirmURL) {
-				reportedResponseIDs = append(reportedResponseIDs, response.ID)
-			}
-		}
-		if response.ResponseType == "form_required" {
-			if add(response.BrokerName, "form "+kindSuffix, response.FormURL) {
-				reportedResponseIDs = append(reportedResponseIDs, response.ID)
-			}
-		}
-	}
-
-	fmt.Printf("Monthly digest items: %d\n", len(items))
-	if preview || len(items) == 0 {
-		return nil
-	}
-	since, err := time.Parse(time.RFC3339, os.Getenv("ERASER_RUN_STARTED"))
-	if err != nil {
-		since = time.Now().Add(-24 * time.Hour)
-	}
-	confirmed, submitted, err := store.GetAutomationTally(since)
-	if err != nil {
-		return fmt.Errorf("failed to tally automated actions: %w", err)
-	}
-	subject, body := digest.Render(items, confirmed, submitted)
-	sender, err := email.NewSender(cfg.Email)
-	if err != nil {
-		return fmt.Errorf("failed to initialize email sender: %w", err)
-	}
-	result := sender.Send(context.Background(), email.Message{
-		To: cfg.Profile.Email, From: cfg.Email.From, ReplyTo: cfg.Email.ReplyTo,
-		Subject: subject, Body: body,
-	})
-	if !result.Success {
-		return fmt.Errorf("failed to send monthly digest: %w", result.Error)
-	}
-	if err := store.MarkBrokerResponsesReported(reportedResponseIDs); err != nil {
-		return fmt.Errorf("digest sent but failed to mark actions reported: %w", err)
-	}
-	fmt.Println("Monthly digest sent")
-	return nil
 }
 
 func cleanupBouncesCmd() *cobra.Command {

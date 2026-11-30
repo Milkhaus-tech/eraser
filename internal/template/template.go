@@ -139,3 +139,27 @@ func (e *Engine) AvailableTemplates() []string {
 	}
 	return templates
 }
+
+// Minimize cuts a profile down to what a broker needs to find and remove the person.
+// Marketing and ad-tech firms match on name and email; the state is kept so the request
+// can rest on that state's privacy law. People-search and background-check firms also get
+// the city, which their records are keyed on. Street address, phone and date of birth go
+// to nobody unless full is set, since a request that carries them hands a firm data it may
+// not have had.
+func Minimize(p config.Profile, b broker.Broker, full bool) config.Profile {
+	if full {
+		return p
+	}
+	out := config.Profile{
+		FirstName: p.FirstName,
+		LastName:  p.LastName,
+		Email:     p.Email,
+		State:     p.State,
+		Country:   p.Country,
+	}
+	switch b.Category {
+	case "people-search", "background-check":
+		out.City = p.City
+	}
+	return out
+}

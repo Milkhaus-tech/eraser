@@ -1,0 +1,367 @@
+# People-search sites: sites that publish a profile page for a person.
+#
+# Emailed requests do not take these listings down; each site wants its own form or portal.
+# `eraser people-search` checks each site's own search, fills what it may, and keeps a site
+# in the monthly report until a later check finds no listing.
+#
+# Fields
+#   domains      the site's own domains. Links and forms are only followed on these.
+#   removal_url  where the site takes removals.
+#   search_url   the site's name search (placeholders: see internal/peoplesearch/search.go).
+#                Patterns marked "unverified" may change; a wrong one reads as "unknown",
+#                never as "not found", so the site stays in the report.
+#   listing_path path prefix of a profile page on the site, when known.
+#   method       form | form_email_confirm | portal_2fa | phone_verify | defunct
+#   who          auto: Eraser can finish it alone · assist: Eraser finds the listing and fills
+#                what it can, you clear the CAPTCHA · you: only you can (phone call, 2FA, ID)
+#   sends        the only profile fields a form on this site is given. Phone, street address
+#                and date of birth are never sent to people-search sites.
+#   covers       other sites the same removal clears.
+#   email_ok     true only where the site acts on emailed requests. Others are left out of
+#                the monthly email run, so they stop receiving the full profile for nothing.
+version: 1
+updated: "2026-11-30"
+sources:
+  - https://stateofsurveillance.org (master opt-out list, updated 2026-11-25)
+  - https://maxintel.org (opt-out guide, 2026-11-20)
+  - https://github.com/thumpersecure/opt-out-manual-2026
+sites:
+  # ---- the big ones ---------------------------------------------------------------------
+  - id: spokeo
+    name: Spokeo
+    domains: [spokeo.com]
+    removal_url: https://www.spokeo.com/optout
+    search_url: https://www.spokeo.com/{first}-{last}/{state_name}/{city_dash}
+    method: form_email_confirm
+    captcha: true
+    who: assist
+    sends: [listing_url, email]
+    notes: Paste the profile link and an email, clear the CAPTCHA, then click the link Spokeo emails. Eraser clicks that link for you.
+    verified: "2026-11-25"
+
+  - id: whitepages
+    name: Whitepages
+    domains: [whitepages.com]
+    removal_url: https://www.whitepages.com/suppression-requests
+    search_url: https://www.whitepages.com/name/{first}-{last}/{city_dash}-{state}
+    method: phone_verify
+    captcha: true
+    who: you
+    sends: [listing_url]
+    covers: ["411.com"]
+    notes: Whitepages calls a phone number with a code to read back. Only you can take that call.
+    verified: "2026-11-25"
+
+  - id: peopleconnect
+    name: PeopleConnect (Intelius, TruthFinder, Instant Checkmate)
+    domains: [peopleconnect.us, intelius.com, truthfinder.com, instantcheckmate.com, ussearch.com, zabasearch.com, addresses.com, peoplelookup.com]
+    removal_url: https://suppression.peopleconnect.us/login
+    method: portal_2fa
+    who: you
+    covers: [Intelius, TruthFinder, Instant Checkmate, US Search, ZabaSearch, Addresses.com, PeopleLookup]
+    notes: One suppression covers every PeopleConnect brand. The portal sends you a code; a deletion request does not cover public listings.
+    verified: "2026-11-25"
+
+  - id: beenverified
+    name: BeenVerified
+    domains: [beenverified.com]
+    removal_url: https://www.beenverified.com/app/optout/search
+    method: form_email_confirm
+    who: assist
+    sends: [first_name, last_name, state, email]
+    covers: [PeopleLooker, PeopleSmart, NumberGuru, Ownerly]
+    email_ok: true
+    notes: Search inside the removal page, pick your record, confirm by email. Recheck by hand twice a year.
+    verified: "2026-11-25"
+
+  - id: truepeoplesearch
+    name: TruePeopleSearch
+    domains: [truepeoplesearch.com]
+    removal_url: https://www.truepeoplesearch.com/removal
+    search_url: https://www.truepeoplesearch.com/results?name={first}%20{last}&citystatezip={city}%2C%20{state}
+    listing_path: /find/person/
+    method: form
+    captcha: true
+    who: assist
+    sends: [listing_url]
+    notes: Does not act on email. Agree, clear the CAPTCHA, find the record, press Remove.
+    verified: "2026-11-25"
+
+  - id: fastpeoplesearch
+    name: FastPeopleSearch
+    domains: [fastpeoplesearch.com]
+    removal_url: https://www.fastpeoplesearch.com/removal
+    search_url: https://www.fastpeoplesearch.com/name/{first_l}-{last_l}_{city_dash_l}-{state_l}
+    method: form
+    captcha: true
+    who: assist
+    sends: [listing_url, email]
+    notes: Same owner as SmartBackgroundChecks; remove on both.
+    verified: "2026-11-25"
+
+  - id: searchpeoplefree
+    name: SearchPeopleFree
+    domains: [searchpeoplefree.com]
+    removal_url: https://www.searchpeoplefree.com/opt-out
+    search_url: https://www.searchpeoplefree.com/find/{first_l}-{last_l}/{state_l}/{city_dash_l}
+    method: form_email_confirm
+    captcha: true
+    who: assist
+    sends: [listing_url, email]
+    notes: Replies to email by pointing at this form.
+    verified: "2026-11-25"
+
+  - id: peoplesearchnow
+    name: PeopleSearchNow
+    domains: [peoplesearchnow.com]
+    removal_url: https://www.peoplesearchnow.com/opt-out
+    method: form
+    captcha: true
+    who: assist
+    sends: [listing_url]
+    verified: "2026-11-25"
+
+  - id: usphonebook
+    name: USPhonebook
+    domains: [usphonebook.com]
+    removal_url: https://www.usphonebook.com/opt-out
+    search_url: https://www.usphonebook.com/{first_l}-{last_l}/{state_name_dash_l}/{city_dash_l}
+    method: form_email_confirm
+    captcha: true
+    who: assist
+    sends: [listing_url, email]
+    notes: Search pattern unverified.
+    verified: "2026-11-25"
+
+  - id: thatsthem
+    name: ThatsThem
+    domains: [thatsthem.com]
+    removal_url: https://thatsthem.com/optout
+    search_url: https://thatsthem.com/name/{first}-{last}/{city_dash}-{state}
+    method: form
+    captcha: true
+    who: assist
+    sends: [full_name, city, state, email]
+    notes: The form asks for more to match the record; leave street and phone blank unless it refuses.
+    verified: "2026-11-25"
+
+  - id: peoplefinders
+    name: PeopleFinders
+    domains: [peoplefinders.com]
+    removal_url: https://www.peoplefinders.com/opt-out
+    search_url: https://www.peoplefinders.com/name/{first_l}-{last_l}/{state_l}/{city_dash_l}
+    method: form_email_confirm
+    captcha: true
+    who: assist
+    sends: [listing_url, email]
+    covers: [PrivateEye]
+    notes: Search pattern unverified.
+    verified: "2026-11-25"
+
+  - id: nuwber
+    name: Nuwber
+    domains: [nuwber.com]
+    removal_url: https://nuwber.com/removal/link
+    search_url: https://nuwber.com/search?name={first}%20{last}&state={state}&city={city}
+    method: form_email_confirm
+    captcha: true
+    who: assist
+    sends: [listing_url, email]
+    notes: Search pattern unverified.
+    verified: "2026-11-25"
+
+  - id: mylife
+    name: MyLife
+    domains: [mylife.com]
+    removal_url: https://www.mylife.com/ccpa/index.pubview
+    method: form_email_confirm
+    captcha: true
+    who: assist
+    sends: [first_name, last_name, state, email]
+    notes: Second route is mylife.com/privacyrequest.
+    verified: "2026-11-25"
+
+  # ---- background-check family sites ---------------------------------------------------
+  - id: cyberbackgroundchecks
+    name: CyberBackgroundChecks
+    domains: [cyberbackgroundchecks.com]
+    removal_url: https://www.cyberbackgroundchecks.com/removal
+    search_url: https://www.cyberbackgroundchecks.com/people/{first_l}-{last_l}/{state_l}/{city_dash_l}
+    method: form
+    captcha: true
+    who: assist
+    sends: [listing_url, email]
+    notes: Search pattern unverified.
+    verified: "2026-11-25"
+
+  - id: advancedbackgroundchecks
+    name: AdvancedBackgroundChecks
+    domains: [advancedbackgroundchecks.com]
+    removal_url: https://www.advancedbackgroundchecks.com/opt-out
+    search_url: https://www.advancedbackgroundchecks.com/name/{first_l}-{last_l}_{city_dash_l}-{state_l}
+    method: form
+    captcha: true
+    who: assist
+    sends: [listing_url, email]
+    notes: Search pattern unverified.
+    verified: "2026-11-25"
+
+  - id: fastbackgroundcheck
+    name: FastBackgroundCheck
+    domains: [fastbackgroundcheck.com]
+    removal_url: https://www.fastbackgroundcheck.com/optout
+    method: form
+    captcha: true
+    who: assist
+    sends: [listing_url, email]
+    verified: "2026-11-25"
+
+  - id: smartbackgroundchecks
+    name: SmartBackgroundChecks
+    domains: [smartbackgroundchecks.com]
+    removal_url: https://www.smartbackgroundchecks.com/optout
+    method: form
+    captcha: true
+    who: assist
+    sends: [listing_url, email]
+    notes: Same owner as FastPeopleSearch.
+    verified: "2026-11-25"
+
+  - id: checkpeople
+    name: CheckPeople
+    domains: [checkpeople.com]
+    removal_url: https://www.checkpeople.com/opt-out
+    method: form_email_confirm
+    captcha: true
+    who: assist
+    sends: [first_name, last_name, state, email]
+    verified: "2026-11-25"
+
+  - id: spyfly
+    name: SpyFly
+    domains: [spyfly.com]
+    removal_url: https://www.spyfly.com/optout
+    method: form_email_confirm
+    captcha: true
+    who: assist
+    sends: [first_name, last_name, state, email]
+    verified: "2026-11-25"
+
+  - id: infotracer
+    name: Infotracer
+    domains: [infotracer.com]
+    removal_url: https://infotracer.com/optout/
+    method: form_email_confirm
+    captcha: true
+    who: assist
+    sends: [first_name, last_name, state, email]
+    verified: "2026-11-25"
+
+  - id: peoplewhiz
+    name: PeopleWhiz
+    domains: [peoplewhiz.com]
+    removal_url: https://www.peoplewhiz.com/optout
+    method: form_email_confirm
+    captcha: true
+    who: you
+    notes: May ask for ID. Skip unless you show up there.
+    verified: "2026-11-25"
+
+  # ---- smaller sites -------------------------------------------------------------------
+  - id: familytreenow
+    name: FamilyTreeNow
+    domains: [familytreenow.com]
+    removal_url: https://www.familytreenow.com/optout
+    method: form
+    captcha: true
+    who: assist
+    sends: [listing_url]
+    notes: Find the record inside the removal page, then press Opt Out Record.
+    verified: "2026-11-25"
+
+  - id: idcrawl
+    name: IDCrawl
+    domains: [idcrawl.com]
+    removal_url: https://www.idcrawl.com/optout
+    search_url: https://www.idcrawl.com/{first_l}-{last_l}
+    method: form
+    captcha: true
+    who: assist
+    sends: [listing_url, email]
+    notes: Search pattern unverified. Name-only search, so most hits are possible, not certain.
+    verified: "2026-11-25"
+
+  - id: veripages
+    name: Veripages
+    domains: [veripages.com]
+    removal_url: https://veripages.com/inner/control-privacy
+    method: form_email_confirm
+    captcha: true
+    who: assist
+    sends: [listing_url, email]
+    verified: "2026-11-25"
+
+  - id: usapeoplesearch
+    name: USA People Search
+    domains: [usa-people-search.com]
+    removal_url: https://www.usa-people-search.com/manage
+    method: form
+    captcha: true
+    who: assist
+    sends: [first_name, last_name, state]
+    verified: "2026-11-25"
+
+  - id: cocofinder
+    name: Cocofinder
+    domains: [cocofinder.com]
+    removal_url: https://cocofinder.com/remove-my-info
+    method: form
+    captcha: true
+    who: assist
+    sends: [listing_url, email]
+    verified: "2026-11-25"
+
+  - id: socialcatfish
+    name: Social Catfish
+    domains: [socialcatfish.com]
+    removal_url: https://socialcatfish.com/opt-out/
+    method: form_email_confirm
+    captcha: true
+    who: assist
+    sends: [first_name, last_name, state, email]
+    verified: "2026-11-25"
+
+  - id: neighborreport
+    name: Neighbor.report
+    domains: [neighbor.report]
+    removal_url: https://neighbor.report/remove
+    method: form
+    captcha: true
+    who: assist
+    sends: [listing_url]
+    notes: Sources disagree on whether this site is still live; the check settles it.
+    verified: "2026-11-25"
+
+  # ---- gone: kept so the email run stops writing to them -----------------------------
+  - id: radaris
+    name: Radaris
+    domains: [radaris.com]
+    method: defunct
+    who: you
+    notes: Domain taken over in 2026; no listings.
+  - id: peekyou
+    name: PeekYou
+    domains: [peekyou.com]
+    method: defunct
+    who: you
+    notes: Domain taken over in 2026; no listings.
+  - id: clustrmaps
+    name: ClustrMaps
+    domains: [clustrmaps.com]
+    method: defunct
+    who: you
+  - id: publicdatausa
+    name: PublicDataUSA
+    domains: [publicdatausa.com]
+    method: defunct
+    who: you

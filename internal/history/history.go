@@ -222,7 +222,7 @@ func (s *Store) migrate() error {
 		return fmt.Errorf("failed to migrate database: %w", err)
 	}
 
-	return nil
+	return s.migrateTracking()
 }
 
 func (s *Store) Add(record *Record) error {

@@ -35,6 +35,23 @@ type Config struct {
 	Options  Options     `yaml:"options"`
 	Inbox    InboxConfig `yaml:"inbox,omitempty"`
 	Pipeline Pipeline    `yaml:"pipeline,omitempty"`
+
+	PeopleSearch PeopleSearch `yaml:"people_search,omitempty"`
+}
+
+// PeopleSearch controls the people-search step: checking each site's own search for a
+// listing, and filling its removal form.
+type PeopleSearch struct {
+	// Enabled must be true before Eraser loads any people-search site with your name.
+	Enabled bool `yaml:"enabled"`
+	// Locations are every "City, ST" you have lived in recently. Each is searched, and a
+	// result card only counts as you when it names one of these cities.
+	Locations []string `yaml:"locations,omitempty"`
+	// Submit lets Eraser press Send on a removal form that has no CAPTCHA. Off by default:
+	// with it off, forms are filled only in visible mode, for you to send.
+	Submit bool `yaml:"submit,omitempty"`
+	// DelaySec is the pause between sites. 0 selects the default.
+	DelaySec int `yaml:"delay_sec,omitempty"`
 }
 
 // InboxConfig holds IMAP settings for monitoring broker responses
@@ -103,6 +120,11 @@ type Options struct {
 	// MaxPerRun caps emails sent in a single run, keeping a run under the
 	// provider's daily quota. Negative means uncapped. 0 selects the default.
 	MaxPerRun int `yaml:"max_per_run"`
+
+	// ShareFullProfile sends street address, phone and date of birth to every broker, as
+	// older versions did. Off by default: marketing and ad-tech firms get only name, email
+	// and state, and people-search sites get name, email, city and state.
+	ShareFullProfile bool `yaml:"share_full_profile,omitempty"`
 }
 
 func DefaultConfigPath() string {
@@ -162,6 +184,10 @@ func Load(path string) (*Config, error) {
 		cfg.Pipeline.BrowserTimeoutSec = 30
 	}
 	cfg.Pipeline.BrowserHeadless = true // Default to headless
+
+	if cfg.PeopleSearch.DelaySec == 0 {
+		cfg.PeopleSearch.DelaySec = 8
+	}
 
 	return &cfg, nil
 }

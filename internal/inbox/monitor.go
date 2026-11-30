@@ -174,6 +174,23 @@ func (m *Monitor) Disconnect() error {
 
 // FetchRecentEmails fetches emails from the last N days
 func (m *Monitor) FetchRecentEmails(ctx context.Context, days int) ([]Email, error) {
+	return m.fetchMatching(ctx, days, nil)
+}
+
+// FetchDeliveryFailures fetches only mail from mailer-daemon or postmaster senders, using
+// a server-side search, so months of inbox can be scanned without downloading all of it.
+func (m *Monitor) FetchDeliveryFailures(ctx context.Context, days int) ([]Email, error) {
+	from := func(v string) *imap.SearchCriteria {
+		c := imap.NewSearchCriteria()
+		c.Header.Add("From", v)
+		return c
+	}
+	extra := imap.NewSearchCriteria()
+	extra.Or = [][2]*imap.SearchCriteria{{from("mailer-daemon"), from("postmaster")}}
+	return m.fetchMatching(ctx, days, extra)
+}
+
+func (m *Monitor) fetchMatching(ctx context.Context, days int, extra *imap.SearchCriteria) ([]Email, error) {
 	if m.client == nil {
 		return nil, fmt.Errorf("not connected to IMAP server")
 	}
@@ -194,6 +211,9 @@ func (m *Monitor) FetchRecentEmails(ctx context.Context, days int) ([]Email, err
 	since := time.Now().AddDate(0, 0, -days)
 	criteria := imap.NewSearchCriteria()
 	criteria.Since = since
+	if extra != nil {
+		criteria.Or = extra.Or
+	}
 
 	uids, err := m.client.UidSearch(criteria)
 	if err != nil {
@@ -416,7 +436,7 @@ func (m *Monitor) FetchBrokerEmailsFromFolder(ctx context.Context, folder string
 
 // FetchBounceEmails fetches emails that look like bounce/undeliverable notifications
 func (m *Monitor) FetchBounceEmails(ctx context.Context, days int) ([]Email, error) {
-	allEmails, err := m.FetchRecentEmails(ctx, days)
+	allEmails, err := m.FetchDeliveryFailures(ctx, days)
 	if err != nil {
 		return nil, err
 	}

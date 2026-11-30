@@ -1,0 +1,11 @@
+[Unit]
+Description=Run the Eraser people-search check monthly
+
+[Timer]
+# The 2nd, the day after the GitHub email run, so confirmation mail has had a day to land.
+OnCalendar=*-*-02 10:00:00
+RandomizedDelaySec=2h
+Persistent=true
+
+[Install]
+WantedBy=timers.target

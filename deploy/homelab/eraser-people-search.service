@@ -1,0 +1,18 @@
+[Unit]
+Description=Eraser monthly people-search check
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+# Change to the account and checkout Eraser runs from.
+User=eraser
+WorkingDirectory=/opt/eraser
+ExecStart=/opt/eraser/deploy/homelab/run.sh
+Nice=10
+TimeoutStartSec=2h
+# The config holds an app password; keep the service from reading anything else.
+ProtectSystem=strict
+ReadWritePaths=/home/eraser/.eraser /tmp
+PrivateTmp=true
+NoNewPrivileges=true

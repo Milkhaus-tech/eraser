@@ -127,6 +127,12 @@ go build -o eraser ./cmd/eraser
 | `eraser add-broker` | Add a custom broker |
 | `eraser serve` | Start web interface |
 | `eraser serve -p 3000` | Web interface on custom port |
+| `eraser people-search plan` | List people-search sites and exactly what each is sent |
+| `eraser people-search scan` | Check each site's own search for your listing |
+| `eraser people-search remove --visible` | Fill removal forms in a window; you clear CAPTCHAs |
+| `eraser people-search done <site>` | Record a removal you did by hand |
+| `eraser people-search status` | Where each site stands |
+| `eraser bounces --days 180` | Skip broker addresses that bounce |
 
 ### Configuration File
 
@@ -260,6 +266,9 @@ Yes, with caveats:
   - Verify your identity via email reply
 - **It's not instant.** Brokers have up to 30-45 days to process requests (varies by law). Some are faster.
 - **You'll need to repeat this.** Data brokers buy and sell data continuously. Running Eraser monthly keeps you off their lists.
+
+- **People-search sites are different.** Spokeo, TruePeopleSearch, Whitepages and similar sites ignore emailed requests; their listings only come down through each site's own form or portal, and most block cloud servers. `eraser people-search` handles them from a machine on a home connection: it checks each site for a listing, fills the removal form with only what that site needs, and keeps the site in the monthly report until a later check shows the listing is gone. See [deploy/homelab](deploy/homelab/README.md).
+- **Less data goes out.** Marketing and ad-tech firms get only your name, email and state; street address, phone and date of birth are left out unless you set `options.share_full_profile`.
 
 **The Pipeline view** in Eraser's web UI shows you exactly which brokers need manual attention. It's not fully automated, but it's free—and it does the tedious work of sending 750+ emails and tracking responses for you.
 

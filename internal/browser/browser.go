@@ -22,6 +22,8 @@ type Browser struct {
 	cancel      context.CancelFunc
 	config      BrowserConfig
 	profile     *config.Profile
+	listingURL  string
+	uaSet       bool
 }
 
 // BrowserConfig holds browser automation settings
@@ -122,6 +124,8 @@ func (b *Browser) NavigateAndFill(url string, brokerID string, autoSubmit bool, 
 	// Create a context with timeout
 	ctx, cancel := context.WithTimeout(b.ctx, b.config.Timeout)
 	defer cancel()
+
+	b.matchUserAgent(ctx)
 
 	// Navigate to the URL
 	err := chromedp.Run(ctx, chromedp.Navigate(url))
@@ -270,6 +274,7 @@ func (b *Browser) NavigateAndFill(url string, brokerID string, autoSubmit bool, 
 // fillFormFields detects and fills form fields with profile data
 func (b *Browser) fillFormFields(ctx context.Context) *FillResult {
 	filler := NewFormFiller(b.profile)
+	filler.listingURL = b.listingURL
 	return filler.Fill(ctx)
 }
 
