@@ -92,6 +92,16 @@ func New(cfg BrowserConfig, profile *config.Profile) (*Browser, error) {
 	// Create browser context
 	ctx, cancel := chromedp.NewContext(allocCtx)
 
+	// Start Chrome now, on the long-lived context. chromedp ties the browser's life to the
+	// context of the first Run, so starting it inside a per-page timeout closed Chrome as
+	// soon as the first page finished, and every later page in the run failed with
+	// "context canceled".
+	if err := chromedp.Run(ctx); err != nil {
+		cancel()
+		allocCancel()
+		return nil, fmt.Errorf("could not start Chrome: %w", err)
+	}
+
 	return &Browser{
 		allocCtx:    allocCtx,
 		allocCancel: allocCancel,
