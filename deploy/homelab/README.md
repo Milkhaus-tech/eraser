@@ -5,15 +5,20 @@ block cloud servers, so this step runs from a machine on your home connection.
 
 ## Set up (once)
 
-1. Install Chrome or Chromium and Go 1.24+, then build:
-   `git clone … /opt/eraser && cd /opt/eraser && go build -o eraser ./cmd/eraser`
+1. Install Google Chrome (not a snap Chromium) and Go 1.24+, then build:
+   `git clone … ~/eraser && cd ~/eraser && go build -o eraser ./cmd/eraser`
 2. Copy `deploy/homelab/config.example.yaml` to `~/.eraser/config.yaml`, fill it in,
    `chmod 600` it.
 3. Read what each site would be sent: `./eraser people-search plan`.
    Then set `people_search.enabled: true`.
 4. First check: `./eraser people-search scan`, then `./eraser people-search status`.
-5. Monthly: copy the two unit files to `/etc/systemd/system/`, adjust `User=` and paths,
-   then `systemctl enable --now eraser-people-search.timer`.
+5. Monthly: copy the two unit files to `~/.config/systemd/user/`, adjust paths, then
+   `systemctl --user daemon-reload && systemctl --user enable --now eraser-people-search.timer`
+   and `loginctl enable-linger` so it runs while you are logged out.
+
+Most sites put a CAPTCHA or bot wall in front of searches from a headless browser, even on
+a home connection. Those show as "could not check" in the report; open them yourself or run
+`./eraser people-search scan --visible` on a computer with a screen.
 
 ## Taking listings down
 

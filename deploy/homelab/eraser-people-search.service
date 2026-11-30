@@ -3,16 +3,15 @@ Description=Eraser monthly people-search check
 Wants=network-online.target
 After=network-online.target
 
+# A user unit: install in ~/.config/systemd/user/ and run "loginctl enable-linger" once so
+# it runs without you logged in. Adjust the paths to your checkout.
 [Service]
 Type=oneshot
-# Change to the account and checkout Eraser runs from.
-User=eraser
-WorkingDirectory=/opt/eraser
-ExecStart=/opt/eraser/deploy/homelab/run.sh
+WorkingDirectory=%h/eraser
+ExecStart=%h/eraser/deploy/homelab/run.sh
 Nice=10
 TimeoutStartSec=2h
-# The config holds an app password; keep the service from reading anything else.
-ProtectSystem=strict
-ReadWritePaths=/home/eraser/.eraser /tmp
-PrivateTmp=true
+# ProtectSystem, ReadWritePaths and PrivateTmp are left out on purpose: in a user unit
+# they stop Chrome's own sandbox from starting, and they did not make home read-only.
 NoNewPrivileges=true
+
