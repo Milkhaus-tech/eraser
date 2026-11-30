@@ -261,11 +261,19 @@ func runPeopleSearchScan(siteID string, headless bool) error {
 					LandedURL: snap.LandedURL, Title: snap.Title, HTML: snap.HTML, CaptchaBlocking: snap.CaptchaBlocking,
 				}, ps.matcher)
 			}
+			// Keep which searched place matched, so the report can say whether a listing
+			// sits under an old address or the current one.
+			if r.State == peoplesearch.StateListed || r.State == peoplesearch.StatePossible {
+				r.Reason += " (" + person.City + ", " + person.State + ")"
+			}
 			if rank[r.State] > rank[best.State] {
 				best = r
 			} else if r.State == best.State {
 				best.Listings = append(best.Listings, r.Listings...)
 				best.Possible = append(best.Possible, r.Possible...)
+				if r.Reason != "" && !strings.Contains(best.Reason, r.Reason) {
+					best.Reason += "; " + r.Reason
+				}
 			}
 		}
 		next, event := advance(prev, site, best, time.Now().UTC())
