@@ -168,8 +168,8 @@ jobs:
               options: {
                 template: $template,
                 rate_limit_ms: 2000,
-                resend_after_days: 180,
-                max_per_run: 400
+                resend_after_days: 365,
+                max_per_run: 100
               },
               inbox: {
                 enabled: true,

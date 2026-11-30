@@ -371,12 +371,17 @@ hand. Either way, the next scan checks whether the listing is really gone.`,
 }
 
 // fieldsFor is the profile cut down to what site may be sent.
-func fieldsFor(site peoplesearch.Site, p config.Profile) *config.Profile {
+// fieldsFor cuts the profile down to the fields the site's form takes. contact, when set,
+// is typed in place of the profile's email.
+func fieldsFor(site peoplesearch.Site, p config.Profile, contact string) *config.Profile {
 	out := &config.Profile{}
 	for _, f := range site.Sends {
 		switch f {
 		case peoplesearch.FieldEmail:
 			out.Email = p.Email
+			if contact != "" {
+				out.Email = contact
+			}
 		case peoplesearch.FieldFirstName:
 			out.FirstName = p.FirstName
 		case peoplesearch.FieldLastName:
@@ -465,7 +470,7 @@ func runPeopleSearchRemove(siteID string, visible, submit bool) error {
 		}
 		fmt.Printf("%-26s opening removal page\n", site.Name)
 		allow := func(landed string) bool { return site.OwnsURL(landed) }
-		res, err := b.FillRemovalForm(site.RemovalURL, site.ID, fieldsFor(site, ps.cfg.Profile), st.ListingURL, send, allow)
+		res, err := b.FillRemovalForm(site.RemovalURL, site.ID, fieldsFor(site, ps.cfg.Profile, ps.cfg.PeopleSearch.ContactEmail), st.ListingURL, send, allow)
 		switch {
 		case err != nil:
 			fmt.Printf("    not sent: %s\n", safeReason(res, err))

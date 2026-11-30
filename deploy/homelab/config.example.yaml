@@ -18,10 +18,12 @@ inbox:                 # to read confirmation mail from people-search sites
   provider: gmail
   email: ""
   password: ""         # a Gmail app password
-  folder: INBOX
+  folder: "[Gmail]/All Mail"   # finds it whether or not a filter moved it out of the inbox
+  to_address: ""       # the same address as people_search.contact_email; only that mail is read
 
 people_search:
   enabled: false       # set to true once you have read `eraser people-search plan`
   locations:           # every "City, ST" you have lived in during the last few years
     - "City, ST"
   submit: false        # let Eraser press send on forms with no CAPTCHA
+  contact_email: ""    # e.g. you+eraser@gmail.com: typed into forms so the sites' mail can be filtered

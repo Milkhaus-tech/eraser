@@ -60,12 +60,15 @@ func TestFieldsForSendsOnlyAllowed(t *testing.T) {
 		State: "OR", ZipCode: "97000", Phone: "555", DateOfBirth: "1990"}
 	s := site
 	s.Sends = []peoplesearch.Field{peoplesearch.FieldListingURL, peoplesearch.FieldEmail}
-	got := fieldsFor(s, p)
+	got := fieldsFor(s, p, "")
 	if *got != (config.Profile{Email: "j@x.com"}) {
 		t.Errorf("got %+v", got)
 	}
+	if got = fieldsFor(s, p, "j+eraser@x.com"); *got != (config.Profile{Email: "j+eraser@x.com"}) {
+		t.Errorf("contact address not used: %+v", got)
+	}
 	s.Sends = []peoplesearch.Field{peoplesearch.FieldFullName, peoplesearch.FieldCity, peoplesearch.FieldState}
-	got = fieldsFor(s, p)
+	got = fieldsFor(s, p, "j+eraser@x.com")
 	if got.Address != "" || got.Phone != "" || got.DateOfBirth != "" || got.ZipCode != "" || got.Email != "" || got.City != "Springfield" {
 		t.Errorf("got %+v", got)
 	}

@@ -68,7 +68,10 @@ func runDigest(preview bool) error {
 		fmt.Println(subject)
 		return nil
 	}
-	if needs == 0 && !anyNewlyRemoved(store) {
+	// One email per run at most, and only when something needs you. Good news, such as a
+	// listing found gone, waits for the next report that has to go out anyway.
+	if needs == 0 {
+		fmt.Println("Nothing needs you; no report sent")
 		return nil
 	}
 	sender, err := email.NewSender(cfg.Email)
@@ -193,19 +196,6 @@ func buildReport(store *history.Store) (digest.Report, []string, error) {
 		}
 	}
 	return r, keys, nil
-}
-
-func anyNewlyRemoved(store *history.Store) bool {
-	statuses, err := store.GetSiteStatuses()
-	if err != nil {
-		return false
-	}
-	for _, st := range statuses {
-		if st.State == string(peoplesearch.StateRemoved) && time.Since(st.RemovedAt) < 40*24*time.Hour {
-			return true
-		}
-	}
-	return false
 }
 
 // resolveCmd closes a broker item that was finished by hand.

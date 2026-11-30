@@ -214,6 +214,9 @@ func (m *Monitor) fetchMatching(ctx context.Context, days int, extra *imap.Searc
 	if extra != nil {
 		criteria.Or = extra.Or
 	}
+	if m.config.ToAddress != "" {
+		criteria.Header.Add("To", m.config.ToAddress)
+	}
 
 	uids, err := m.client.UidSearch(criteria)
 	if err != nil {

@@ -52,6 +52,9 @@ type PeopleSearch struct {
 	Submit bool `yaml:"submit,omitempty"`
 	// DelaySec is the pause between sites. 0 selects the default.
 	DelaySec int `yaml:"delay_sec,omitempty"`
+	// ContactEmail is the address typed into removal forms instead of profile.email, such
+	// as you+eraser@gmail.com, so that the sites' mail can be told apart and filtered.
+	ContactEmail string `yaml:"contact_email,omitempty"`
 }
 
 // InboxConfig holds IMAP settings for monitoring broker responses
@@ -65,6 +68,10 @@ type InboxConfig struct {
 	Folder        string `yaml:"folder"`         // Folder to monitor (default: "INBOX")
 	AutoArchive   bool   `yaml:"auto_archive"`   // Automatically move processed emails to archive folder
 	ArchiveFolder string `yaml:"archive_folder"` // Folder to archive emails to (default: "Eraser")
+	// ToAddress, when set, limits every search to mail addressed to it (for example a
+	// +eraser address), so a whole mailbox such as "[Gmail]/All Mail" can be watched
+	// without reading any other mail.
+	ToAddress string `yaml:"to_address,omitempty"`
 }
 
 // Pipeline holds settings for the automation pipeline
